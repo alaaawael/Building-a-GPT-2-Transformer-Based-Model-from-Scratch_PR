@@ -1,149 +1,158 @@
-# Building-a-GPT-2-Transformer-Based-Model-from-Scratch_PR
 # GPT-2 from Scratch: Text Generation with TinyStories
 
-This repository contains a from-scratch implementation of a GPT-2-like transformer model in PyTorch, designed for text generation and trained on the TinyStories dataset. The model features positional encoding, multi-head self-attention, and transformer decoder layers, achieving coherent story generation with a test perplexity of approximately 25.4.
+A GPT-2 style transformer written from scratch in PyTorch, trained on TinyStories, generating coherent short stories at roughly 25.4 test perplexity.
 
-## Table of Contents
-- [Project Overview](#project-overview)
-- [Prerequisites](#prerequisites)
-- [Project Structure](#project-structure)
-- [Setup and Installation](#setup-and-installation)
-- [Running the Code](#running-the-code)
-  - [Local Machine](#local-machine)
-  - [Google Colab](#google-colab)
-- [Trained Model Weights](#trained-model-weights)
-- [Expected Results](#expected-results)
-- [Troubleshooting](#troubleshooting)
-- [Contact](#contact)
+<!-- Optional: add a screenshot of the training curves here, e.g. ![Training curves](docs/training_curves.png) -->
 
-## Project Overview
-This project implements a scaled-down GPT-2 model to generate short, coherent stories. Key features include:
-- **Model Architecture**: 6 transformer decoder layers, 8 attention heads, 512-dimensional embeddings, and a feed-forward dimension of 2048.
-- **Dataset**: TinyStories, a collection of simple stories, split into 70% training (189,000 samples), 20% validation (54,000), and 10% test (27,000).
-- **Training**: Uses AdamW optimizer, mixed-precision training, gradient accumulation, and early stopping.
-- **Evaluation**: Measures perplexity and generates sample texts.
-- **Outputs**: Training metrics, plots, and generated texts saved as JSON and PNG files.
+## Project overview
 
-## Prerequisites
-- **Python**: 3.8 or higher
-- **Libraries**:
-  - PyTorch 2.0+
-  - Transformers (Hugging Face)
-  - Datasets (Hugging Face)
-  - Matplotlib
-  - Tqdm
-- **Hardware**: CUDA-compatible GPU recommended for faster training; CPU supported but slower.
+This repository contains a from-scratch implementation of a GPT-2 style decoder-only transformer: positional encoding, multi-head self-attention, and stacked transformer decoder layers, all written directly in PyTorch rather than pulled from a pretrained library. The model is trained on TinyStories, a dataset of simple children's stories, and learns to continue a prompt into a short, coherent story.
 
-Install dependencies:
+The point of the project was to build the architecture by hand and see each part work: what attention actually does, how the loss and perplexity move during training, and what it takes to generate text that does not fall apart after one sentence.
+
+## Architecture
+
+| Component | Value |
+| --- | --- |
+| Layers | 6 transformer decoder layers |
+| Attention heads | 8 |
+| Embedding dimension | 512 |
+| Feed-forward dimension | 2048 |
+| Max sequence length | 256 |
+| Vocabulary | 50,257 (GPT-2 tokenizer) |
+| Positional encoding | Learned sinusoidal-style encoding implemented in `PositionalEncoding` |
+
+## Dataset
+
+TinyStories (`roneneldan/TinyStories` from Hugging Face), split 70% train / 20% validation / 10% test, up to 270,000 samples:
+
+- Train: about 189,000 stories
+- Validation: about 54,000 stories
+- Test: about 27,000 stories
+
+## Training
+
+- Optimiser: AdamW, learning rate 2e-4 with a 500 step warmup
+- Up to 10 epochs with early stopping (patience 3)
+- Mixed precision and gradient accumulation
+- Evaluation on held-out perplexity each epoch
+- The best checkpoint is saved to `gpt2_best_model.pt` together with its config
+
+## Project structure
+
+```
+.
+├── PR_SourceCode.py                  # model, dataset, training, evaluation and generation
+├── README.md
+├── requirements.txt
+├── Building a GPT 2.pdf              # project report
+├── MODEL_WEIGHTS.md                  # link to the trained weights
+├── generated_texts_complete.json     # sample generations from the trained model
+└── docs/                             # plots and reports (optional)
+```
+
+## Setup
+
 ```bash
+git clone https://github.com/alaaawael/Building-a-GPT-2-Transformer-Based-Model-from-Scratch_PR.git
+cd Building-a-GPT-2-Transformer-Based-Model-from-Scratch_PR
+
+python -m venv venv
+# Windows: venv\Scripts\activate
+# macOS / Linux:
+source venv/bin/activate
+
 pip install torch transformers datasets matplotlib tqdm
 ```
 
-## Project Structure
-- **`pattern_project.py`**: Core script with model implementation, dataset preprocessing, training, evaluation, and text generation.
-- **`gpt2_best_model.pt`**: Trained model weights (generated after training; hosted externally if large).
-- **`training_curves_with_accuracy.png`**: Plots of training/validation loss, perplexity, and accuracy.
-- **`training_history.json`**: Training metrics and sample generated texts.
-- **`report.pdf`**: Project report (generated separately, e.g., via a provided script).
+A CUDA-capable GPU is strongly recommended. CPU training works but is much slower.
 
-## Setup and Installation
-1. **Clone the Repository**:
-   ```bash
-   git clone <repository-url>
-   cd <repository-directory>
-   ```
+## Running
 
-2. **Install Dependencies**:
-   Run the pip command above to install required libraries.
+### Local machine
 
-## Running the Code
-### Local Machine
-1. **Execute the Main Script**:
-   ```bash
-   python pattern_project.py
-   ```
-   This:
-   - Downloads and preprocesses the TinyStories dataset.
-   - Trains the model for up to 10 epochs with early stopping (patience=3).
-   - Saves the best model weights as `gpt2_best_model.pt`.
-   - Generates sample texts for prompts like "Once upon a time".
-   - Saves metrics in `training_history.json` and plots in `training_curves_with_accuracy.png`.
+```bash
+python PR_SourceCode.py
+```
 
-2. **Generate Text with Trained Model**:
-   ```python
-   from pattern_project import GPT2Model, generate_text
-   from transformers import GPT2Tokenizer
-   import torch
+That single script downloads and preprocesses TinyStories, trains the model, evaluates perplexity on the test split, and generates sample stories for a few prompts.
 
-   device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-   tokenizer = GPT2Tokenizer.from_pretrained('gpt2')
-   tokenizer.pad_token = tokenizer.eos_token
-   model = GPT2Model(vocab_size=50257, d_model=512, num_heads=8, num_layers=6, d_ff=2048, max_seq_length=256)
-   model.load_state_dict(torch.load('gpt2_best_model.pt')['model_state_dict'])
-   model.to(device)
-   text = generate_text(model, tokenizer, prompt="Once upon a time", max_length=100, device=device)
-   print(text)
-   ```
+To load the trained model and generate text yourself:
+
+```python
+import torch
+from transformers import GPT2Tokenizer
+from PR_SourceCode import GPT2Model, generate_text
+
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+tokenizer = GPT2Tokenizer.from_pretrained('gpt2')
+tokenizer.pad_token = tokenizer.eos_token
+
+model = GPT2Model(
+    vocab_size=50257, d_model=512, num_heads=8,
+    num_layers=6, d_ff=2048, max_seq_length=256,
+)
+checkpoint = torch.load('gpt2_best_model.pt', map_location=device)
+model.load_state_dict(checkpoint['model_state_dict'])
+model.to(device)
+
+print(generate_text(model, tokenizer, prompt="Once upon a time", max_length=100, device=device))
+```
 
 ### Google Colab
-1. **Open Colab**:
-   Create a new notebook at [Google Colab](https://colab.research.google.com).
 
-2. **Enable GPU**:
-   Go to `Runtime > Change runtime type > GPU` for faster training.
-
-3. **Install Dependencies**:
-   ```bash
+1. Open a new notebook at [Google Colab](https://colab.research.google.com) and set `Runtime > Change runtime type > GPU`.
+2. Install the dependencies:
+   ```python
    !pip install torch transformers datasets matplotlib tqdm
    ```
-
-4. **Upload Script**:
+3. Upload `PR_SourceCode.py` and run it:
    ```python
    from google.colab import files
-   uploaded = files.upload()  # Upload pattern_project.py
+   files.upload()
+   !python PR_SourceCode.py
    ```
 
-5. **Run Script**:
-   ```bash
-   !python pattern_project.py
-   ```
+## Trained weights
 
-6. **Download Outputs**:
-   ```python
-   from google.colab import files
-   files.download('gpt2_best_model.pt')
-   files.download('training_curves_with_accuracy.png')
-   files.download('training_history.json')
-   ```
+The trained checkpoint (`gpt2_best_model.pt`) is too large for the repository and is hosted externally. The download link is in [MODEL_WEIGHTS.md](MODEL_WEIGHTS.md). Place the file in the project root before running generation, or retrain with `PR_SourceCode.py` to produce a new one.
 
-7. **Generate Text**:
-   Use the same code as in the local setup (step 2 above) in a Colab cell.
+## Results
 
-## Trained Model Weights
-- **File**: `gpt2_best_model.pt` (contains model state dictionary and configuration).
-- **Generation**: Created during training by `pattern_project.py`.
-- **Usage**: Place `gpt2_best_model.pt` in the project root and use the text generation code above.
-- **Regeneration**: If weights are unavailable, run `pattern_project.py` to recreate them (GPU recommended).
+| Metric | Value |
+| --- | --- |
+| Test perplexity | ~25.4 |
+| Training epochs (early stopped) | under 10 |
 
-## Expected Results
-- **Test Perplexity**: ~25.4
-- **Sample Generated Text**:
-  - **Prompt**: "Once upon a time"
-  - **Generated**: "Once upon a time, there was a little boy named Tim who loved to explore the forest. One day, he found a shiny stone that glowed brightly..."
-  - **Prompt**: "In a magical forest"
-  - **Generated**: "In a magical forest, a rabbit named Bella hopped through glowing flowers. She found a hidden cave with sparkling crystals..."
-- **Outputs**:
-  - `training_curves_with_accuracy.png`: Visualizes training/validation loss, perplexity, and accuracy.
-  - `training_history.json`: Contains metrics and generated texts.
+Sample generations from the trained model:
+
+> **Prompt:** Once upon a time
+> **Output:** Once upon a time, there was a little boy named Tim who loved to explore the forest. One day, he found a shiny stone that glowed brightly...
+
+> **Prompt:** In a magical forest
+> **Output:** In a magical forest, a rabbit named Bella hopped through glowing flowers. She found a hidden cave with sparkling crystals...
 
 ## Troubleshooting
-- **CUDA Out-of-Memory**: Reduce `batch_size` in `config` (e.g., to 2) or increase `accum_steps` in `train_model`.
-- **Dataset Download Issues**: Ensure internet connectivity for Hugging Face’s `datasets` library to access TinyStories.
-- **Tokenizer Errors**: Verify the GPT-2 tokenizer downloads correctly with `GPT2Tokenizer.from_pretrained('gpt2')`.
-- **Slow Training**: Use a GPU (local or Colab) for faster training; CPU training is significantly slower.
 
+- **CUDA out of memory:** lower `batch_size` in the config, or raise `accum_steps` to keep the effective batch size.
+- **Dataset download fails:** the script needs internet access for the Hugging Face `datasets` library.
+- **Tokenizer errors:** confirm `GPT2Tokenizer.from_pretrained('gpt2')` can reach the Hub, and that `pad_token` is set to `eos_token`.
+- **Very slow training:** you are probably on CPU. Check `torch.cuda.is_available()`.
 
+## What I learned
 
+- How multi-head self-attention and causal masking fit together, by writing them instead of importing them.
+- Why perplexity is a better progress signal than loss alone for a language model.
+- What warmup, gradient accumulation and early stopping actually change during training.
+- How much of generation quality comes from the sampling settings (temperature, top-k, top-p) rather than the weights.
+
+## What is next
+
+- Train a larger variant and compare perplexity against this baseline.
+- Add a small script that serves the model behind an API for interactive prompting.
+- Add a unit test that checks the model's output shape for a fixed input.
+- Publish the weights with a proper model card.
 
 ## Contact
-For issues, open a GitHub issue.
+
+Open an issue in this repository.
