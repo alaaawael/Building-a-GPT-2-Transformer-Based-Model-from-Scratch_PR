@@ -1,0 +1,9 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+gpt2_best_model.pt
+*.pt
+pattern_project_output.txt
+.DS_Store
