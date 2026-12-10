@@ -54,8 +54,8 @@ TinyStories (`roneneldan/TinyStories` from Hugging Face), split 70% train / 20% 
 ## Setup
 
 ```bash
-git clone https://github.com/alaaawael/Building-a-GPT-2-Transformer-Based-Model-from-Scratch_PR.git
-cd Building-a-GPT-2-Transformer-Based-Model-from-Scratch_PR
+git clone https://github.com/alaaawael/gpt2-from-scratch.git
+cd gpt2-from-scratch
 
 python -m venv venv
 # Windows: venv\Scripts\activate
